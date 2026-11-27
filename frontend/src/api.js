@@ -99,25 +99,25 @@ export function recordDailyCompletion(date, gemsEarned, isToday = true) {
 
 // --- Backend API calls ---
 
-export async function fetchDailyPuzzle() {
-  const res = await fetch('/api/daily');
-  if (!res.ok) throw new Error('Não foi possível carregar o puzzle de hoje.');
+export async function fetchDailyPuzzle(lang = 'pt') {
+  const res = await fetch(`/api/daily?lang=${encodeURIComponent(lang)}`);
+  if (!res.ok) throw new Error(lang === 'en' ? 'Could not load today’s puzzle.' : 'Não foi possível carregar o puzzle de hoje.');
   return res.json();
 }
 
-export async function fetchArchiveList() {
-  const res = await fetch('/api/archive');
-  if (!res.ok) throw new Error('Não foi possível carregar o arquivo.');
+export async function fetchArchiveList(lang = 'pt') {
+  const res = await fetch(`/api/archive?lang=${encodeURIComponent(lang)}`);
+  if (!res.ok) throw new Error(lang === 'en' ? 'Could not load archive.' : 'Não foi possível carregar o arquivo.');
   return res.json();
 }
 
-export async function fetchArchivePuzzle(date) {
-  const res = await fetch(`/api/archive/${encodeURIComponent(date)}`);
-  if (!res.ok) throw new Error('Puzzle não encontrado.');
+export async function fetchArchivePuzzle(date, lang = 'pt') {
+  const res = await fetch(`/api/archive/${encodeURIComponent(date)}?lang=${encodeURIComponent(lang)}`);
+  if (!res.ok) throw new Error(lang === 'en' ? 'Puzzle not found.' : 'Puzzle não encontrado.');
   return res.json();
 }
 
-export async function submitRoundGuess({ puzzleDate, roundId, guesses }) {
+export async function submitRoundGuess({ puzzleDate, roundId, guesses, lang = 'pt' }) {
   const res = await fetch('/api/daily/submit', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -126,11 +126,12 @@ export async function submitRoundGuess({ puzzleDate, roundId, guesses }) {
       session_uuid: getSessionUuid(),
       round_id: roundId,
       guesses,
+      lang,
     }),
   });
   if (!res.ok) {
     const err = await res.json().catch(() => ({}));
-    throw new Error(err.error || 'Erro ao submeter palpite.');
+    throw new Error(err.error || (lang === 'en' ? 'Failed to submit guess.' : 'Erro ao submeter palpite.'));
   }
   return res.json();
 }
@@ -141,16 +142,18 @@ export function buildEqualSegments(segments) {
   const rem = 100 - base * n;
   return segments.map((seg, idx) => ({
     ...seg,
+    index: Number.isInteger(seg.index) ? seg.index : idx,
     value: base + (idx < rem ? 1 : 0),
   }));
 }
 
-export function formatPortugueseDate(isoDate) {
+export function formatLocalizedDate(isoDate, lang = 'pt') {
   if (!isoDate) return '';
   const [y, m, d] = isoDate.split('-').map(Number);
-  const months = [
-    'jan', 'fev', 'mar', 'abr', 'mai', 'jun',
-    'jul', 'ago', 'set', 'out', 'nov', 'dez',
-  ];
+  const monthsPt = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+  const monthsEn = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const months = lang === 'en' ? monthsEn : monthsPt;
   return `${d} ${months[(m || 1) - 1]} ${y}`;
 }
+
+export const formatPortugueseDate = formatLocalizedDate;

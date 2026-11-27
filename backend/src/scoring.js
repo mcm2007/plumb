@@ -21,17 +21,22 @@ export function getTotalTier(totalScore, roundCount = 5) {
  */
 export function evaluateRound(round, rawGuesses) {
   const realSegments = round.segments;
+  const guessByIndex = new Map();
   const guessByLabel = new Map();
 
   if (Array.isArray(rawGuesses)) {
     if (typeof rawGuesses[0] === 'number') {
-      realSegments.forEach((seg, idx) => {
-        guessByLabel.set(seg.label, Number(rawGuesses[idx]) || 0);
+      realSegments.forEach((_, idx) => {
+        guessByIndex.set(idx, Number(rawGuesses[idx]) || 0);
       });
     } else {
-      rawGuesses.forEach((g) => {
-        if (g && typeof g.label === 'string') {
-          guessByLabel.set(g.label, Number(g.value) || 0);
+      rawGuesses.forEach((g, arrIdx) => {
+        if (!g) return;
+        const val = Number(g.value) || 0;
+        const idx = Number.isInteger(g.index) ? g.index : arrIdx;
+        guessByIndex.set(idx, val);
+        if (typeof g.label === 'string') {
+          guessByLabel.set(g.label, val);
         }
       });
     }
@@ -39,10 +44,15 @@ export function evaluateRound(round, rawGuesses) {
 
   let totalAbsDiff = 0;
   const breakdown = realSegments.map((seg, idx) => {
-    const guessed = guessByLabel.has(seg.label) ? guessByLabel.get(seg.label) : 0;
+    const guessed = guessByLabel.has(seg.label)
+      ? guessByLabel.get(seg.label)
+      : guessByIndex.has(idx)
+        ? guessByIndex.get(idx)
+        : 0;
     const diff = Math.abs(guessed - seg.value);
     totalAbsDiff += diff;
     return {
+      index: idx,
       label: seg.label,
       color: seg.color,
       texture: seg.texture || 'none',

@@ -1,14 +1,15 @@
 import React, { useState } from 'react';
 import { CalendarDays, Check, Flame, RotateCcw, Share2, Sparkles } from 'lucide-react';
-import { formatPortugueseDate } from '../api.js';
+import { formatLocalizedDate } from '../api.js';
 import { trackEvent } from '../analytics.js';
+import { getDict } from '../i18n.js';
 
-function getTierMeta(total, roundCount = 5) {
+function getTierMeta(total, roundCount, t) {
   const avg = total / Math.max(1, roundCount);
-  if (avg >= 95) return { emoji: '💎', label: 'Plumb Absoluto' };
-  if (avg >= 85) return { emoji: '🟢', label: 'Calibrado' };
-  if (avg >= 70) return { emoji: '🟡', label: 'Próximo' };
-  return { emoji: '🔴', label: 'Desequilibrado' };
+  if (avg >= 95) return { emoji: '💎', label: t.tierPlumbTotal };
+  if (avg >= 85) return { emoji: '🟢', label: t.tierDialed };
+  if (avg >= 70) return { emoji: '🟡', label: t.tierClose };
+  return { emoji: '🔴', label: t.tierOff };
 }
 
 function buildBarEmoji(score) {
@@ -18,6 +19,7 @@ function buildBarEmoji(score) {
 
 export default function DailySummary({
   puzzle,
+  lang,
   roundResults,
   dailySummary,
   streak,
@@ -27,6 +29,7 @@ export default function DailySummary({
   onReplayReview,
 }) {
   const [copied, setCopied] = useState(false);
+  const t = getDict(lang);
 
   const rounds = puzzle.rounds.map((r) => ({
     round: r,
@@ -36,7 +39,7 @@ export default function DailySummary({
   const maxScore = rounds.length * 100;
   const totalScore = rounds.reduce((acc, item) => acc + (item.result?.score || 0), 0);
   const gemsCount = rounds.filter((item) => item.result?.gem_hit).length;
-  const totalTier = getTierMeta(totalScore, rounds.length);
+  const totalTier = getTierMeta(totalScore, rounds.length, t);
   const percentile = dailySummary?.percentile ?? null;
 
   const generateShareText = () => {
@@ -47,12 +50,12 @@ export default function DailySummary({
         const res = item.result;
         if (!res) return `R${idx + 1}: —`;
         const gemTag = res.gem_hit ? ' 💎' : '';
-        return `R${idx + 1} (${item.round.segments.length}c) ${res.tier.emoji} ${buildBarEmoji(res.score)} ${res.score}${gemTag}`;
+        return `R${idx + 1} (${item.round.segments.length}${t.shareLayerShort}) ${res.tier.emoji} ${buildBarEmoji(res.score)} ${res.score}${gemTag}`;
       }),
       '',
     ];
     if (percentile !== null) {
-      lines.push(`Melhor do que ${percentile}% dos jogadores hoje`);
+      lines.push(`${t.betterThanPrefix} ${percentile}% ${t.betterThanSuffix}`);
     }
     const url = typeof window !== 'undefined' ? window.location.origin : 'https://plumb.game';
     lines.push(url);
@@ -75,7 +78,7 @@ export default function DailySummary({
       setCopied(true);
       trackEvent('share_clicked', {
         puzzleDate: puzzle.date,
-        meta: { total_score: totalScore, max_score: maxScore, gems: gemsCount },
+        meta: { total_score: totalScore, max_score: maxScore, gems: gemsCount, lang },
       });
       setTimeout(() => setCopied(false), 2400);
     } catch {
@@ -91,7 +94,7 @@ export default function DailySummary({
           <div className="inline-flex items-center gap-1.5 rounded-full border border-ink/20 bg-paper px-3 py-0.5 text-[11px] font-bold uppercase tracking-wider text-inkMuted">
             <span>PLUMB #{puzzle.puzzle_number}</span>
             <span>·</span>
-            <span>{formatPortugueseDate(puzzle.date)}</span>
+            <span>{formatLocalizedDate(puzzle.date, lang)}</span>
           </div>
 
           <div className="mt-2 flex items-baseline justify-center gap-1">
@@ -108,19 +111,19 @@ export default function DailySummary({
             {gemsCount > 0 && (
               <span className="inline-flex items-center gap-1 rounded-full border-2 border-cyan-800 bg-cyan-100 px-2.5 py-0.5 text-xs font-extrabold text-cyan-950">
                 <Sparkles className="h-3 w-3" />
-                {gemsCount} {gemsCount === 1 ? 'Gema' : 'Gemas'} 💎
+                {gemsCount} {gemsCount === 1 ? t.gemSingular : t.gemPlural} 💎
               </span>
             )}
           </div>
 
           {percentile !== null && (
             <p className="mt-2 text-xs font-semibold text-inkMuted">
-              Melhor do que <strong className="text-ink">{percentile}%</strong> dos jogadores hoje
+              {t.betterThanPrefix} <strong className="text-ink">{percentile}%</strong> {t.betterThanSuffix}
             </p>
           )}
         </div>
 
-        {/* 3 Rounds Breakdown */}
+        {/* Rounds Breakdown */}
         <div className="space-y-2">
           {rounds.map(({ round, result }, idx) => (
             <button
@@ -131,7 +134,7 @@ export default function DailySummary({
             >
               <div className="min-w-0 pr-2">
                 <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-inkMuted">
-                  <span>Ronda {idx + 1}</span>
+                  <span>{t.round} {idx + 1}</span>
                   <span>·</span>
                   <span>{round.category}</span>
                 </div>
@@ -162,19 +165,19 @@ export default function DailySummary({
               <Flame className="h-4 w-4 fill-amber-500 text-amber-600" />
               {streak.current}
             </div>
-            <div className="text-[10px] font-bold uppercase tracking-wider text-inkMuted">Série</div>
+            <div className="text-[10px] font-bold uppercase tracking-wider text-inkMuted">{t.streak}</div>
           </div>
           <div className="rounded-2xl border-2 border-ink bg-paperDark/70 p-2.5 text-center">
             <div className="font-mono text-lg font-extrabold text-ink tabular-nums">
               {streak.best}
             </div>
-            <div className="text-[10px] font-bold uppercase tracking-wider text-inkMuted">Melhor</div>
+            <div className="text-[10px] font-bold uppercase tracking-wider text-inkMuted">{t.best}</div>
           </div>
           <div className="rounded-2xl border-2 border-ink bg-paperDark/70 p-2.5 text-center">
             <div className="font-mono text-lg font-extrabold text-ink tabular-nums">
               💎 {streak.totalGems}
             </div>
-            <div className="text-[10px] font-bold uppercase tracking-wider text-inkMuted">Gemas</div>
+            <div className="text-[10px] font-bold uppercase tracking-wider text-inkMuted">{t.gems}</div>
           </div>
         </div>
       </div>
@@ -189,12 +192,12 @@ export default function DailySummary({
           {copied ? (
             <>
               <Check className="h-4 w-4 text-emerald-400" />
-              <span>Resultado copiado (sem spoilers)!</span>
+              <span>{t.shareCopied}</span>
             </>
           ) : (
             <>
               <Share2 className="h-4 w-4" />
-              <span>Partilhar Resultado</span>
+              <span>{t.shareResult}</span>
             </>
           )}
         </button>
@@ -206,7 +209,7 @@ export default function DailySummary({
             className="btn-editorial-light flex items-center justify-center gap-1.5 rounded-2xl py-2.5 text-xs"
           >
             <CalendarDays className="h-4 w-4" />
-            <span>Explorar Arquivo</span>
+            <span>{t.exploreArchive}</span>
           </button>
 
           {isArchiveMode ? (
@@ -216,7 +219,7 @@ export default function DailySummary({
               className="btn-editorial-light flex items-center justify-center gap-1.5 rounded-2xl py-2.5 text-xs"
             >
               <RotateCcw className="h-4 w-4" />
-              <span>Puzzle de Hoje</span>
+              <span>{t.todayPuzzle}</span>
             </button>
           ) : (
             <button
@@ -224,7 +227,7 @@ export default function DailySummary({
               onClick={() => onReplayReview(0)}
               className="btn-editorial-light flex items-center justify-center gap-1.5 rounded-2xl py-2.5 text-xs"
             >
-              <span>Rever Rondas</span>
+              <span>{t.reviewRounds}</span>
             </button>
           )}
         </div>

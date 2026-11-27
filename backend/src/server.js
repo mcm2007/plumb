@@ -6,31 +6,38 @@ import {
   computePercentile,
   getTotalTier,
 } from './scoring.js';
+import { localizeRound, localizeTier, normalizeLang } from './translationsEn.js';
 
 const PORT = Number(process.env.PORT) || 3001;
 const HOST = process.env.HOST || '0.0.0.0';
 
 /**
  * Strips spoilers (`value`, `fact`, `source_note`, `gem_segment_index`) before sending to the client.
+ * Applies PT-PT or EN localization cleanly.
  */
-function sanitizePuzzleForClient(puzzle) {
+function sanitizePuzzleForClient(puzzle, lang = 'pt') {
   return {
     date: puzzle.date,
     puzzle_number: puzzle.puzzle_number,
-    rounds: puzzle.rounds.map((round) => ({
-      id: round.id,
-      difficulty: round.difficulty,
-      category: round.category,
-      title: round.title,
-      object_id: round.object_id,
-      custom_svg: round.custom_svg ?? null,
-      material_style: round.material_style,
-      segments: round.segments.map((seg) => ({
-        label: seg.label,
-        color: seg.color,
-        texture: seg.texture || 'none',
-      })),
-    })),
+    lang,
+    rounds: puzzle.rounds.map((rawRound) => {
+      const round = localizeRound(rawRound, puzzle.puzzle_number, lang);
+      return {
+        id: round.id,
+        difficulty: round.difficulty,
+        category: round.category,
+        title: round.title,
+        object_id: round.object_id,
+        custom_svg: round.custom_svg ?? null,
+        material_style: round.material_style,
+        segments: round.segments.map((seg, idx) => ({
+          index: idx,
+          label: seg.label,
+          color: seg.color,
+          texture: seg.texture || 'none',
+        })),
+      };
+    }),
   };
 }
 
@@ -134,23 +141,26 @@ export async function buildServer() {
   fastify.get('/api/daily', async (request, reply) => {
     const db = getDb();
     const today = getTodayIsoDate();
+    const lang = normalizeLang(request.query?.lang);
     const puzzle = findPuzzleByDate(db, today, { allowFallback: true });
     if (!puzzle) {
       return reply.code(404).send({ error: 'Nenhum puzzle disponível para hoje.' });
     }
-    return sanitizePuzzleForClient(puzzle);
+    return sanitizePuzzleForClient(puzzle, lang);
   });
 
   // 2. GET /api/archive — List of available puzzles
-  fastify.get('/api/archive', async () => {
+  fastify.get('/api/archive', async (request) => {
     const db = getDb();
     const today = getTodayIsoDate();
+    const lang = normalizeLang(request.query?.lang);
     const rows = db
       .prepare("SELECT date, puzzle_number, data_json FROM puzzles WHERE status = 'published' ORDER BY date DESC")
       .all();
 
     return {
       today,
+      lang,
       puzzles: rows.map((row) => {
         const parsed = JSON.parse(row.data_json);
         return {
@@ -158,14 +168,17 @@ export async function buildServer() {
           puzzle_number: row.puzzle_number,
           is_today: row.date === today,
           round_count: parsed.rounds.length,
-          rounds: parsed.rounds.map((r) => ({
-            id: r.id,
-            difficulty: r.difficulty,
-            category: r.category,
-            title: r.title,
-            object_id: r.object_id,
-            layer_count: r.segments.length,
-          })),
+          rounds: parsed.rounds.map((rawRound) => {
+            const r = localizeRound(rawRound, row.puzzle_number, lang);
+            return {
+              id: r.id,
+              difficulty: r.difficulty,
+              category: r.category,
+              title: r.title,
+              object_id: r.object_id,
+              layer_count: r.segments.length,
+            };
+          }),
         };
       }),
     };
@@ -174,6 +187,7 @@ export async function buildServer() {
   // 3. GET /api/archive/:date — Past puzzle stripped of spoilers
   fastify.get('/api/archive/:date', async (request, reply) => {
     const { date } = request.params;
+    const lang = normalizeLang(request.query?.lang);
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
       return reply.code(400).send({ error: 'Formato de data inválido. Usa YYYY-MM-DD.' });
     }
@@ -182,13 +196,14 @@ export async function buildServer() {
     if (!puzzle) {
       return reply.code(404).send({ error: 'Puzzle não encontrado para esta data.' });
     }
-    return sanitizePuzzleForClient(puzzle);
+    return sanitizePuzzleForClient(puzzle, lang);
   });
 
   // 4. POST /api/daily/submit — Per-round reveal OR full 5-round submission
   fastify.post('/api/daily/submit', async (request, reply) => {
     const body = request.body || {};
     const db = getDb();
+    const lang = normalizeLang(body.lang);
     const puzzleDate = body.puzzle_date || getTodayIsoDate();
     const sessionUuid =
       typeof body.session_uuid === 'string' && body.session_uuid.trim()
@@ -223,11 +238,13 @@ export async function buildServer() {
 
     // Mode A: Single round reveal
     if (body.round_id) {
-      const round = puzzle.rounds.find((r) => r.id === body.round_id);
-      if (!round) {
+      const rawRound = puzzle.rounds.find((r) => r.id === body.round_id);
+      if (!rawRound) {
         return reply.code(400).send({ error: `Ronda "${body.round_id}" inválida.` });
       }
+      const round = localizeRound(rawRound, puzzle.puzzle_number, lang);
       const evaluation = evaluateRound(round, body.guesses);
+      evaluation.tier = localizeTier(evaluation.tier, lang);
 
       state.rounds[round.id] = {
         score: evaluation.score,
@@ -260,7 +277,7 @@ export async function buildServer() {
         dailySummary = {
           total_score: totalScore,
           max_score: maxScore,
-          tier: getTotalTier(totalScore, totalRounds),
+          tier: localizeTier(getTotalTier(totalScore, totalRounds), lang),
           percentile: dailyPercentile,
           players_today: allTotals.length,
         };
@@ -284,9 +301,11 @@ export async function buildServer() {
       let totalScore = 0;
 
       for (const entry of body.rounds) {
-        const round = puzzle.rounds.find((r) => r.id === entry.round_id);
-        if (!round) continue;
+        const rawRound = puzzle.rounds.find((r) => r.id === entry.round_id);
+        if (!rawRound) continue;
+        const round = localizeRound(rawRound, puzzle.puzzle_number, lang);
         const evaluation = evaluateRound(round, entry.guesses);
+        evaluation.tier = localizeTier(evaluation.tier, lang);
         totalScore += evaluation.score;
         state.rounds[round.id] = {
           score: evaluation.score,
@@ -327,7 +346,7 @@ export async function buildServer() {
         daily_summary: {
           total_score: totalScore,
           max_score: maxScore,
-          tier: getTotalTier(totalScore, totalRounds),
+          tier: localizeTier(getTotalTier(totalScore, totalRounds), lang),
           percentile: dailyPercentile,
           players_today: allTotals.length,
         },

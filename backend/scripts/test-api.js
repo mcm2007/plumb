@@ -33,6 +33,12 @@ async function runTests() {
   );
   if (hasSpoiler) throw new Error('Spoiler leaked in GET /api/daily!');
 
+  // 2b. English (?lang=en) localization check
+  const dailyEn = (await app.inject({ method: 'GET', url: '/api/daily?lang=en' })).json();
+  if (dailyEn.rounds[1].title !== 'Classic Cappuccino' || dailyEn.rounds[1].segments[0].label !== 'Milk Foam') {
+    throw new Error(`English localization mismatch: ${JSON.stringify(dailyEn.rounds[1])}`);
+  }
+
   // 3. Archive list & past date
   const archive = (await app.inject({ method: 'GET', url: '/api/archive' })).json();
   if (archive.puzzles.length < 7) {

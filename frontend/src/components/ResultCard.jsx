@@ -1,13 +1,16 @@
 import React from 'react';
 import { ArrowRight, Sparkles, Trophy } from 'lucide-react';
+import { getDict } from '../i18n.js';
 
 export default function ResultCard({
   revealData,
+  lang,
   isLastRound,
   onNext,
 }) {
   if (!revealData) return null;
 
+  const t = getDict(lang);
   const { score, tier, gem_hit, percentile, fact, source_note } = revealData;
 
   return (
@@ -35,7 +38,7 @@ export default function ResultCard({
               )}
             </div>
             <span className="text-[11px] font-semibold text-inkMuted">
-              Melhor do que <strong className="text-ink tabular-nums">{percentile}%</strong> dos jogadores hoje
+              {t.betterThanPrefix} <strong className="text-ink tabular-nums">{percentile}%</strong> {t.betterThanSuffix}
             </span>
           </div>
         </div>
@@ -48,11 +51,11 @@ export default function ResultCard({
           {isLastRound ? (
             <>
               <Trophy className="h-4 w-4" />
-              <span>Resumo</span>
+              <span>{t.summary}</span>
             </>
           ) : (
             <>
-              <span>Seguinte</span>
+              <span>{t.next}</span>
               <ArrowRight className="h-4 w-4" />
             </>
           )}
@@ -66,7 +69,7 @@ export default function ResultCard({
         </p>
         {source_note && (
           <p className="mt-0.5 text-[10px] font-semibold text-inkMuted">
-            Fonte: {source_note}
+            {t.source}: {source_note}
           </p>
         )}
       </div>

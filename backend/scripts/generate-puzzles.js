@@ -56,6 +56,7 @@ REGRAS ESTRITAS:
    { "inner_clip_path": "M ... Z", "outer_stroke_path": "M ...", "fill_bounds": { "top": 50, "bottom": 350 } }
    dentro de viewBox="0 0 300 400" (caminho fechado obrigatório em inner_clip_path). Caso contrário usa custom_svg: null.
 8. Cores hex harmoniosas, editoriais e amigas de daltónicos (sem neons estridentes).
+9. Inclui SEMPRE em cada ronda um bloco "i18n": { "en": { "category": "...", "title": "...", "fact": "... (<=140 chars)", "labels": ["...", ...] } } com a tradução idiomática em Inglês alinhada na mesma ordem dos segmentos.
 
 Devolve APENAS JSON válido seguindo este schema:
 {

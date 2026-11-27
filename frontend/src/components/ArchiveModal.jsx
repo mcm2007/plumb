@@ -1,24 +1,26 @@
 import React, { useEffect, useState } from 'react';
 import { CalendarDays, CheckCircle2, X } from 'lucide-react';
-import { fetchArchiveList, formatPortugueseDate, loadAllProgress } from '../api.js';
+import { fetchArchiveList, formatLocalizedDate, loadAllProgress } from '../api.js';
+import { getDict } from '../i18n.js';
 
-export default function ArchiveModal({ isOpen, currentDate, onSelectDate, onClose }) {
+export default function ArchiveModal({ isOpen, lang, currentDate, onSelectDate, onClose }) {
   const [loading, setLoading] = useState(false);
   const [puzzles, setPuzzles] = useState([]);
   const [error, setError] = useState('');
   const progress = loadAllProgress();
+  const t = getDict(lang);
 
   useEffect(() => {
     if (!isOpen) return;
     let cancelled = false;
     setLoading(true);
     setError('');
-    fetchArchiveList()
+    fetchArchiveList(lang)
       .then((data) => {
         if (!cancelled) setPuzzles(data.puzzles || []);
       })
       .catch((err) => {
-        if (!cancelled) setError(err.message || 'Erro ao carregar arquivo.');
+        if (!cancelled) setError(err.message || 'Error');
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -26,7 +28,7 @@ export default function ArchiveModal({ isOpen, currentDate, onSelectDate, onClos
     return () => {
       cancelled = true;
     };
-  }, [isOpen]);
+  }, [isOpen, lang]);
 
   if (!isOpen) return null;
 
@@ -38,20 +40,20 @@ export default function ArchiveModal({ isOpen, currentDate, onSelectDate, onClos
       <div
         role="dialog"
         aria-modal="true"
-        aria-label="Arquivo PLUMB"
+        aria-label={t.archiveTitle}
         className="animate-card-up flex max-h-[82dvh] w-full max-w-md flex-col rounded-3xl border-[2.5px] border-ink bg-paper p-4 shadow-editorialLg"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between border-b-2 border-ink/10 pb-3">
           <div className="flex items-center gap-2">
             <CalendarDays className="h-5 w-5 text-ink" />
-            <h2 className="font-display text-xl font-black text-ink">Arquivo PLUMB</h2>
+            <h2 className="font-display text-xl font-black text-ink">{t.archiveTitle}</h2>
           </div>
           <button
             type="button"
             onClick={onClose}
             className="flex h-8 w-8 items-center justify-center rounded-full border-2 border-ink bg-white text-ink"
-            aria-label="Fechar"
+            aria-label={t.closeAria}
           >
             <X className="h-4 w-4" />
           </button>
@@ -60,7 +62,7 @@ export default function ArchiveModal({ isOpen, currentDate, onSelectDate, onClos
         <div className="mt-3 flex-1 space-y-2 overflow-y-auto pr-1">
           {loading && (
             <div className="py-10 text-center text-sm font-semibold text-inkMuted">
-              A carregar puzzles anteriores...
+              {t.loadingArchive}
             </div>
           )}
 
@@ -101,11 +103,11 @@ export default function ArchiveModal({ isOpen, currentDate, onSelectDate, onClos
                         #{item.puzzle_number}
                       </span>
                       <span className="text-xs font-semibold text-inkMuted">
-                        {formatPortugueseDate(item.date)}
+                        {formatLocalizedDate(item.date, lang)}
                       </span>
                       {item.is_today && (
                         <span className="rounded-full bg-ink px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-paper">
-                          Hoje
+                          {t.todayBadge}
                         </span>
                       )}
                     </div>
@@ -122,7 +124,7 @@ export default function ArchiveModal({ isOpen, currentDate, onSelectDate, onClos
                       </div>
                     ) : (
                       <span className="rounded-full border border-ink/25 bg-paper px-2.5 py-0.5 text-[11px] font-bold text-ink">
-                        Jogar
+                        {t.play}
                       </span>
                     )}
                   </div>

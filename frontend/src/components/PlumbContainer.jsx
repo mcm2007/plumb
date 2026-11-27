@@ -159,10 +159,11 @@ export default function PlumbContainer({
       return;
     }
 
-    // Build target values aligned to player's current segment order by label
+    // Build target values aligned by canonical index (fallback to label)
+    const realByIdx = new Map(revealData.segments.map((s, i) => [Number.isInteger(s.index) ? s.index : i, s.real]));
     const realMap = new Map(revealData.segments.map((s) => [s.label, s.real]));
     const startVals = (submittedGuessSegments || segments).map((s) => s.value);
-    const targetVals = segments.map((s) => realMap.get(s.label) ?? s.value);
+    const targetVals = segments.map((s, i) => realByIdx.get(Number.isInteger(s.index) ? s.index : i) ?? realMap.get(s.label) ?? s.value);
 
     // Give liquid/gas/solid a celebratory slosh impulse on reveal
     sloshEnergyRef.current = sloshEnergyRef.current.map((_, i) => (i % 2 === 0 ? 1.5 : -1.5));
@@ -383,17 +384,17 @@ export default function PlumbContainer({
     }));
   }, [segments, displayValues, fillTop, fillBottom, fillHeight]);
 
-  // Lookup reveal info per label
-  const revealByLabel = useMemo(() => {
+  // Lookup reveal info per canonical index (language-safe) with label fallback
+  const revealByIndex = useMemo(() => {
     if (!revealData?.segments) return new Map();
-    return new Map(revealData.segments.map((s) => [s.label, s]));
+    return new Map(revealData.segments.map((s, i) => [Number.isInteger(s.index) ? s.index : i, s]));
   }, [revealData]);
 
   // Locate gem layer band for micro-celebration
   const gemBand = useMemo(() => {
     if (!revealed || !revealData?.gem_hit) return null;
-    return layerBands.find((b) => revealByLabel.get(b.seg.label)?.is_gem) || null;
-  }, [revealed, revealData, layerBands, revealByLabel]);
+    return layerBands.find((b) => revealByIndex.get(Number.isInteger(b.seg.index) ? b.seg.index : b.idx)?.is_gem) || null;
+  }, [revealed, revealData, layerBands, revealByIndex]);
 
   return (
     <div className="relative mx-auto flex h-full w-full max-w-[330px] items-center justify-center select-none">
@@ -663,8 +664,8 @@ export default function PlumbContainer({
         {/* 6. Crisp editorial layer labels & percentage pills overlay */}
         <div className="pointer-events-none absolute inset-0">
           {layerBands.map((band) => {
-            const { seg, labelY } = band;
-            const rev = revealByLabel.get(seg.label);
+            const { seg, idx, labelY } = band;
+            const rev = revealByIndex.get(Number.isInteger(seg.index) ? seg.index : idx);
             const contrast = getContrastColors(seg.color);
             const isDense = segments.length >= 5;
             const topPct = (labelY / VIEWBOX_H) * 100;
