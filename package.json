@@ -1,0 +1,12 @@
+{
+  "name": "plumb-monorepo",
+  "version": "0.1.0",
+  "private": true,
+  "description": "PLUMB — Jogo diário sobre a composição real das coisas do mundo.",
+  "scripts": {
+    "dev:backend": "npm --prefix backend run dev",
+    "dev:frontend": "npm --prefix frontend run dev",
+    "build": "npm --prefix frontend run build",
+    "generate-puzzles": "npm --prefix backend run generate-puzzles"
+  }
+}
